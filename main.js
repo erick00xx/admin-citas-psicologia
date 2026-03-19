@@ -39,11 +39,20 @@
 		kpiCanceladas: document.getElementById('kpiCanceladas'),
 
 		resumenCorreo: document.getElementById('resumenCorreo'),
+		resumenCreado: document.getElementById('resumenCreado'),
 		resumenTelefono: document.getElementById('resumenTelefono'),
 		resumenEdadCiclo: document.getElementById('resumenEdadCiclo'),
 		resumenCarrera: document.getElementById('resumenCarrera'),
 		resumenConvive: document.getElementById('resumenConvive'),
 		resumenMotivo: document.getElementById('resumenMotivo'),
+
+		previewNumeroSesion: document.getElementById('previewNumeroSesion'),
+		previewProfundidad: document.getElementById('previewProfundidad'),
+		previewImpacto: document.getElementById('previewImpacto'),
+		previewTipoDificultad: document.getElementById('previewTipoDificultad'),
+		previewCompromiso: document.getElementById('previewCompromiso'),
+		tipoDificultadSelect: document.getElementById('tipoDificultadSelect'),
+		tipoDificultadOtro: document.getElementById('tipoDificultadOtro'),
 
 		notasForm: document.getElementById('notasForm'),
 		reminderForm: document.getElementById('reminderForm'),
@@ -70,6 +79,7 @@
 		ui.notasForm.addEventListener('submit', handleSaveNotas);
 		ui.reminderForm.addEventListener('submit', handleSendReminder);
 		ui.refreshBtn.addEventListener('click', loadCitas);
+		ui.tipoDificultadSelect.addEventListener('change', handleTipoDificultadChange);
 
 		ui.openEditPersonalBtn.addEventListener('click', openPersonalModal);
 		ui.closePersonalModalBtn.addEventListener('click', closePersonalModal);
@@ -182,6 +192,7 @@
 				const active = state.selectedId === cita.id;
 				const instituteTag = getInstituteBadge(cita.instituto);
 				const groupLabel = getDateGroupLabel(cita.fecha);
+				const fechaHora = `${formatDateDisplay(cita.fecha)} • ${formatTimeDisplay(cita.hora)}`;
 				const showGroup = groupLabel !== lastGroupLabel;
 				lastGroupLabel = groupLabel;
 
@@ -196,7 +207,7 @@
 							<h3 class="font-medium text-gray-900">${escapeHtml(cita.reservadoPor || 'Sin nombre')}</h3>
 							<span class="${getStatusClass(cita.estado)} text-xs px-2 py-1 rounded-full font-medium">${escapeHtml(cita.estado || 'Programada')}</span>
 						</div>
-						<p class="text-xs text-gray-500 mt-1">${escapeHtml(cita.fecha || '—')} • ${escapeHtml(cita.hora || '—')}</p>
+						<p class="text-xs text-gray-500 mt-1">${escapeHtml(fechaHora)}</p>
 						<div class="mt-2 flex items-center gap-2">
 							${instituteTag}
 						</div>
@@ -244,11 +255,15 @@
 		ui.emptyState.classList.add('hidden');
 		ui.detailPanel.classList.remove('hidden');
 
+		const fechaVista = formatDateDisplay(cita.fecha);
+		const horaVista = formatTimeDisplay(cita.hora);
+		const creadoVista = formatCreatedDisplay(cita.creado);
 		ui.detailNombre.textContent = cita.reservadoPor || 'Sin nombre';
-		ui.detailMeta.textContent = `${cita.fecha || '—'} • ${cita.hora || '—'} • ${cita.instituto || 'Sin instituto'}`;
+		ui.detailMeta.textContent = `${fechaVista} • ${horaVista} • ${cita.instituto || 'Sin instituto'}`;
 		ui.detailEstadoBadge.className = `${getStatusClass(cita.estado)} text-xs px-2.5 py-1 rounded-full font-medium`;
 		ui.detailEstadoBadge.textContent = cita.estado || 'Programada';
 
+		ui.resumenCreado.textContent = creadoVista;
 		ui.resumenCorreo.textContent = cita.correo || '—';
 		ui.resumenTelefono.textContent = cita.telefono || '—';
 		ui.resumenEdadCiclo.textContent = `${cita.edad || '—'} años • Ciclo ${cita.ciclo || '—'}`;
@@ -256,20 +271,30 @@
 		ui.resumenConvive.textContent = cita.conviveCon || '—';
 		ui.resumenMotivo.textContent = cita.motivoConsulta || '—';
 
+		const sessionNumber = extractSessionNumber(cita.numeroSesion);
+		const normalizedProfundidad = normalizeScaleValue(cita.profundidadProblema);
+		const normalizedImpacto = normalizeScaleValue(cita.impactoExitoProfesional);
+		const normalizedCompromiso = normalizeScaleValue(cita.nivelCompromiso);
+		const tipoDificultadConfig = mapTipoDificultadValue(cita.tipoDificultad);
+
 		hydrateForm(ui.notasForm, {
-			numeroSesion: cita.numeroSesion,
+			numeroSesionNumero: sessionNumber,
 			estado: cita.estado || 'Programada',
 			problemaHallado: cita.problemaHallado,
-			profundidadProblema: cita.profundidadProblema,
-			impactoExitoProfesional: cita.impactoExitoProfesional,
-			tipoDificultad: cita.tipoDificultad,
-			nivelCompromiso: cita.nivelCompromiso,
+			profundidadProblemaSelect: normalizedProfundidad,
+			impactoExitoProfesionalSelect: normalizedImpacto,
+			tipoDificultadSelect: tipoDificultadConfig.selectValue,
+			tipoDificultadOtro: tipoDificultadConfig.otherValue,
+			nivelCompromisoSelect: normalizedCompromiso,
 			observaciones: cita.observaciones,
 		});
 
+		handleTipoDificultadChange();
+		renderNotasCurrentPreview(cita);
+
 		hydrateForm(ui.reminderForm, {
 			mensaje:
-				`Hola ${cita.reservadoPor || ''}, te recordamos tu cita psicológica programada para el ${cita.fecha || ''} a las ${cita.hora || ''}.`,
+				`Hola ${cita.reservadoPor || ''}, te recordamos tu cita psicológica programada para el ${fechaVista} a las ${horaVista}.`,
 			meetLink: '',
 		});
 
@@ -304,9 +329,26 @@
 		if (!cita) return;
 
 		const formData = getFormData(ui.notasForm);
+		const numeroSesionValue = formData.numeroSesionNumero
+			? `Completada sesión ${formData.numeroSesionNumero}`
+			: '';
+		const tipoDificultadValue = formData.tipoDificultadSelect === 'Otros'
+			? (formData.tipoDificultadOtro || 'Otros')
+			: (formData.tipoDificultadSelect || '');
+
+		const payload = {
+			numeroSesion: numeroSesionValue,
+			estado: formData.estado,
+			problemaHallado: formData.problemaHallado,
+			profundidadProblema: formData.profundidadProblemaSelect || 'No aplica',
+			impactoExitoProfesional: formData.impactoExitoProfesionalSelect || 'No aplica',
+			tipoDificultad: tipoDificultadValue,
+			nivelCompromiso: formData.nivelCompromisoSelect || 'No aplica',
+			observaciones: formData.observaciones,
+		};
 		setButtonLoading(e.submitter, true);
 
-		runServer('updateCita', cita.id, formData)
+		runServer('updateCita', cita.id, payload)
 			.then((res) => {
 				updateLocalCita(res.cita);
 				showToast('Cita actualizada correctamente', 'success');
@@ -379,6 +421,7 @@
 		if (st === 'realizada') return 'bg-emerald-100 text-emerald-700';
 		if (st === 'no asistió' || st === 'no asistio') return 'bg-rose-100 text-rose-700';
 		if (st === 'cancelada') return 'bg-amber-100 text-amber-700';
+		if (st === 'reprogramada') return 'bg-blue-100 text-blue-700';
 		return 'bg-yellow-100 text-yellow-700';
 	}
 
@@ -397,6 +440,20 @@
 			const input = form.elements.namedItem(key);
 			if (input) input.value = value ?? '';
 		});
+	}
+
+	function handleTipoDificultadChange() {
+		const isOtros = (ui.tipoDificultadSelect.value || '') === 'Otros';
+		ui.tipoDificultadOtro.classList.toggle('hidden', !isOtros);
+		if (!isOtros) ui.tipoDificultadOtro.value = '';
+	}
+
+	function renderNotasCurrentPreview(cita) {
+		ui.previewNumeroSesion.textContent = cita.numeroSesion || '—';
+		ui.previewProfundidad.textContent = cita.profundidadProblema || '—';
+		ui.previewImpacto.textContent = cita.impactoExitoProfesional || '—';
+		ui.previewTipoDificultad.textContent = cita.tipoDificultad || '—';
+		ui.previewCompromiso.textContent = cita.nivelCompromiso || '—';
 	}
 
 	function getFormData(form) {
@@ -510,16 +567,14 @@
 
 		// pendientes (por defecto)
 		const estado = normalize(cita.estado);
-		if (estado === 'cancelada') return false;
-		if (estado === 'realizada' && citaDate && citaDate < today) return false;
-		return true;
+		return estado === '' || estado === 'programada' || estado === 'reprogramada';
 	}
 
 	function sortCitas(citas) {
 		return [...citas].sort((a, b) => {
 			const da = getDateTimeValue(a.fecha, a.hora);
 			const db = getDateTimeValue(b.fecha, b.hora);
-			return da - db;
+			return db - da;
 		});
 	}
 
@@ -527,12 +582,136 @@
 		const date = parseDateOnly(fechaStr);
 		if (!date) return Number.MAX_SAFE_INTEGER;
 
-		const [hh, mm] = String(horaStr || '00:00')
-			.split(':')
-			.map((v) => Number(v));
+		const { hours24, minutes } = parseTimeParts(horaStr);
+		const hh = Number.isFinite(hours24) ? hours24 : 0;
+		const mm = Number.isFinite(minutes) ? minutes : 0;
 
-		date.setHours(Number.isFinite(hh) ? hh : 0, Number.isFinite(mm) ? mm : 0, 0, 0);
+		date.setHours(hh, mm, 0, 0);
 		return date.getTime();
+	}
+
+	function formatDateDisplay(fechaStr) {
+		const date = parseDateOnly(fechaStr);
+		if (!date) return '—';
+
+		const day = String(date.getDate()).padStart(2, '0');
+		const month = getMonthAbbr(date.getMonth());
+		const year = date.getFullYear();
+		return `${day} ${month} ${year}`;
+	}
+
+	function formatCreatedDisplay(createdStr) {
+		if (!createdStr) return '—';
+		const raw = String(createdStr).trim();
+		if (!raw) return '—';
+
+		const parsed = new Date(raw.replace(' ', 'T'));
+		if (Number.isNaN(parsed.getTime())) {
+			return raw;
+		}
+
+		return `${formatDateDisplay(formatDateToIso_(parsed))} • ${formatTimeDisplay(formatTimeToHHMM_(parsed))}`;
+	}
+
+	function formatDateToIso_(date) {
+		const y = date.getFullYear();
+		const m = String(date.getMonth() + 1).padStart(2, '0');
+		const d = String(date.getDate()).padStart(2, '0');
+		return `${y}-${m}-${d}`;
+	}
+
+	function formatTimeToHHMM_(date) {
+		const hh = String(date.getHours()).padStart(2, '0');
+		const mm = String(date.getMinutes()).padStart(2, '0');
+		return `${hh}:${mm}`;
+	}
+
+	function extractSessionNumber(numeroSesionRaw) {
+		const raw = String(numeroSesionRaw || '').trim();
+		if (!raw) return '';
+		const match = raw.match(/(\d{1,2})/);
+		if (!match) return '';
+		const n = Number(match[1]);
+		if (!Number.isFinite(n) || n < 1 || n > 10) return '';
+		return String(n);
+	}
+
+	function normalizeScaleValue(value) {
+		const v = normalize(value);
+		if (v === 'bajo') return 'Bajo';
+		if (v === 'medio') return 'Medio';
+		if (v === 'alto') return 'Alto';
+		return 'No aplica';
+	}
+
+	function mapTipoDificultadValue(value) {
+		const options = [
+			'No aplica',
+			'Vocacional',
+			'Social comunicativa',
+			'Afectiva emocional',
+			'Gerencia del tiempo',
+			'Ansiedad',
+			'Estres',
+			'Familiar',
+		];
+
+		const raw = String(value || '').trim();
+		if (!raw) {
+			return { selectValue: 'No aplica', otherValue: '' };
+		}
+
+		const exact = options.find((opt) => normalize(opt) === normalize(raw));
+		if (exact) {
+			return { selectValue: exact, otherValue: '' };
+		}
+
+		return { selectValue: 'Otros', otherValue: raw };
+	}
+
+	function formatTimeDisplay(horaStr) {
+		const { hours24, minutes } = parseTimeParts(horaStr);
+		if (!Number.isFinite(hours24) || !Number.isFinite(minutes)) {
+			return String(horaStr || '—').trim() || '—';
+		}
+
+		const period = hours24 >= 12 ? 'PM' : 'AM';
+		const hour12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+		const min2 = String(minutes).padStart(2, '0');
+		return `${hour12}:${min2} ${period}`;
+	}
+
+	function parseTimeParts(horaStr) {
+		const raw = String(horaStr || '').trim();
+		if (!raw) return { hours24: NaN, minutes: NaN };
+
+		const match = raw.match(/^(\d{1,2})\s*:\s*(\d{2})\s*([AaPp][Mm])?$/);
+		if (!match) return { hours24: NaN, minutes: NaN };
+
+		let hours = Number(match[1]);
+		const minutes = Number(match[2]);
+		const suffix = (match[3] || '').toUpperCase();
+
+		if (!Number.isFinite(hours) || !Number.isFinite(minutes)) {
+			return { hours24: NaN, minutes: NaN };
+		}
+
+		if (suffix === 'AM') {
+			hours = hours === 12 ? 0 : hours;
+		} else if (suffix === 'PM') {
+			hours = hours === 12 ? 12 : hours + 12;
+		}
+
+		if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+			return { hours24: NaN, minutes: NaN };
+		}
+
+		return { hours24: hours, minutes };
+	}
+
+	function getMonthAbbr(monthIndex) {
+		const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+		return months[monthIndex] || '—';
 	}
 
 	function parseDateOnly(value) {

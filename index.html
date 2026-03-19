@@ -32,8 +32,8 @@
 		/>
 		<link rel="stylesheet" href="style.css" />
 	</head>
-	<body class="bg-gray-50 text-gray-800 font-sans h-screen overflow-hidden">
-		<div id="app" class="h-screen flex flex-col">
+	<body class="bg-gray-50 text-gray-800 font-sans min-h-screen">
+		<div id="app" class="min-h-screen">
 			<header class="sticky top-0 z-30 backdrop-blur bg-white/90 border-b border-gray-100">
 				<div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
 					<div class="flex flex-wrap items-center justify-between gap-4">
@@ -46,6 +46,10 @@
 								id="refreshBtn"
 								class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50 transition"
 							>
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4 text-gray-500">
+									<path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36" />
+									<path stroke-linecap="round" stroke-linejoin="round" d="M21 3v6h-6" />
+								</svg>
 								<span>Actualizar</span>
 							</button>
 						</div>
@@ -53,7 +57,7 @@
 				</div>
 			</header>
 
-			<main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 min-h-0 overflow-hidden">
+			<main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 				<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6" id="kpiCards">
 					<article class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
 						<p class="text-sm text-gray-500">Total Citas</p>
@@ -73,8 +77,8 @@
 					</article>
 				</section>
 
-				<section class="grid grid-cols-1 xl:grid-cols-12 gap-6 h-full min-h-0">
-					<aside class="xl:col-span-4 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-full min-h-0">
+				<section class="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:h-[calc(100vh-250px)]">
+					<aside class="xl:col-span-4 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col xl:min-h-0">
 						<div class="p-4 border-b border-gray-100">
 							<label for="searchInput" class="text-sm font-medium text-gray-700">Buscar cita</label>
 							<input
@@ -95,7 +99,7 @@
 						</div>
 					</aside>
 
-					<section class="xl:col-span-8 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden h-full min-h-0">
+					<section class="xl:col-span-8 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col xl:min-h-0">
 						<div id="emptyState" class="h-full min-h-[520px] grid place-items-center p-8">
 							<div class="text-center max-w-md">
 								<div class="mx-auto w-14 h-14 rounded-full bg-brand-50 text-brand-600 grid place-items-center mb-4 text-2xl">🗂️</div>
@@ -104,7 +108,7 @@
 							</div>
 						</div>
 
-						<div id="detailPanel" class="hidden h-full">
+						<div id="detailPanel" class="hidden h-full min-h-0 flex flex-col">
 							<div class="p-5 border-b border-gray-100">
 								<div class="flex flex-wrap items-start justify-between gap-3">
 									<div>
@@ -123,8 +127,13 @@
 								</div>
 							</div>
 
-							<div class="p-5 overflow-auto max-h-[calc(100vh-260px)]">
+							<div class="p-5 overflow-y-auto flex-1 min-h-0">
 								<section id="tab-resumen" class="tab-content space-y-4">
+									<div class="rounded-xl border border-gray-100 p-4 bg-gray-50">
+										<p class="text-sm text-gray-500">Creada el</p>
+										<p id="resumenCreado" class="text-gray-900 font-medium mt-1">—</p>
+									</div>
+
 									<div class="grid md:grid-cols-2 gap-4 text-sm">
 										<div class="rounded-xl border border-gray-100 p-4 bg-gray-50">
 											<p class="text-gray-500">Correo</p>
@@ -164,12 +173,29 @@
 										<div class="grid md:grid-cols-2 gap-4">
 											<div>
 												<label class="block text-sm font-medium text-gray-700 mb-1">N° de Sesión</label>
-												<input name="numeroSesion" type="number" min="1" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500" />
+												<div class="flex rounded-lg border border-gray-200 overflow-hidden">
+													<!-- <span class="px-3 py-2 text-sm bg-gray-50 text-gray-600 border-r border-gray-200">Completada sesión</span> -->
+													<select name="numeroSesionNumero" class="w-full px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500">
+														<option value="">Seleccionar</option>
+														<option value="1">1</option>
+														<option value="2">2</option>
+														<option value="3">3</option>
+														<option value="4">4</option>
+														<option value="5">5</option>
+														<option value="6">6</option>
+														<option value="7">7</option>
+														<option value="8">8</option>
+														<option value="9">9</option>
+														<option value="10">10</option>
+													</select>
+												</div>
+												<p class="text-xs text-gray-500 mt-1">Actual: <span id="previewNumeroSesion" class="font-medium text-gray-700">—</span></p>
 											</div>
 											<div>
 												<label class="block text-sm font-medium text-gray-700 mb-1">Estado</label>
 												<select name="estado" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500">
 													<option value="Programada">Programada</option>
+													<option value="Reprogramada">Reprogramada</option>
 													<option value="Realizada">Realizada</option>
 													<option value="No asistió">No asistió</option>
 													<option value="Cancelada">Cancelada</option>
@@ -179,31 +205,61 @@
 
 										<div>
 											<label class="block text-sm font-medium text-gray-700 mb-1">Problema hallado</label>
-											<textarea name="problemaHallado" rows="3" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500"></textarea>
+											<textarea name="problemaHallado" rows="4" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500"></textarea>
 										</div>
 
 										<div class="grid md:grid-cols-2 gap-4">
 											<div>
 												<label class="block text-sm font-medium text-gray-700 mb-1">Profundidad del problema</label>
-												<input name="profundidadProblema" type="text" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500" />
+												<select name="profundidadProblemaSelect" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500">
+													<option value="No aplica">No aplica</option>
+													<option value="Bajo">Bajo</option>
+													<option value="Medio">Medio</option>
+													<option value="Alto">Alto</option>
+												</select>
+												<p class="text-xs text-gray-500 mt-1">Actual: <span id="previewProfundidad" class="font-medium text-gray-700">—</span></p>
 											</div>
 											<div>
 												<label class="block text-sm font-medium text-gray-700 mb-1">Impacto en su éxito profesional</label>
-												<input name="impactoExitoProfesional" type="text" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500" />
+												<select name="impactoExitoProfesionalSelect" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500">
+													<option value="No aplica">No aplica</option>
+													<option value="Bajo">Bajo</option>
+													<option value="Medio">Medio</option>
+													<option value="Alto">Alto</option>
+												</select>
+												<p class="text-xs text-gray-500 mt-1">Actual: <span id="previewImpacto" class="font-medium text-gray-700">—</span></p>
 											</div>
 											<div>
 												<label class="block text-sm font-medium text-gray-700 mb-1">Tipo de dificultad</label>
-												<input name="tipoDificultad" type="text" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500" />
+												<select name="tipoDificultadSelect" id="tipoDificultadSelect" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500">
+													<option value="No aplica">No aplica</option>
+													<option value="Vocacional">Vocacional</option>
+													<option value="Social comunicativa">Social comunicativa</option>
+													<option value="Afectiva emocional">Afectiva emocional</option>
+													<option value="Gerencia del tiempo">Gerencia del tiempo</option>
+													<option value="Ansiedad">Ansiedad</option>
+													<option value="Estres">Estres</option>
+													<option value="Familiar">Familiar</option>
+													<option value="Otros">Otros</option>
+												</select>
+												<input id="tipoDificultadOtro" name="tipoDificultadOtro" type="text" placeholder="Especificar otro tipo" class="hidden mt-2 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500" />
+												<p class="text-xs text-gray-500 mt-1">Actual: <span id="previewTipoDificultad" class="font-medium text-gray-700">—</span></p>
 											</div>
 											<div>
 												<label class="block text-sm font-medium text-gray-700 mb-1">Nivel de compromiso</label>
-												<input name="nivelCompromiso" type="text" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500" />
+												<select name="nivelCompromisoSelect" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500">
+													<option value="No aplica">No aplica</option>
+													<option value="Bajo">Bajo</option>
+													<option value="Medio">Medio</option>
+													<option value="Alto">Alto</option>
+												</select>
+												<p class="text-xs text-gray-500 mt-1">Actual: <span id="previewCompromiso" class="font-medium text-gray-700">—</span></p>
 											</div>
 										</div>
 
 										<div>
 											<label class="block text-sm font-medium text-gray-700 mb-1">Observaciones</label>
-											<textarea name="observaciones" rows="4" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500"></textarea>
+											<textarea name="observaciones" rows="5" class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500"></textarea>
 										</div>
 
 										<div class="pt-2">
