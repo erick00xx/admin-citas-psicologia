@@ -33,6 +33,9 @@
 		detailPanel: document.getElementById('detailPanel'),
 		detailNombre: document.getElementById('detailNombre'),
 		detailMeta: document.getElementById('detailMeta'),
+		detailFechaHighlight: document.getElementById('detailFechaHighlight'),
+		detailHoraHighlight: document.getElementById('detailHoraHighlight'),
+		detailInstitutoMeta: document.getElementById('detailInstitutoMeta'),
 		detailEstadoBadge: document.getElementById('detailEstadoBadge'),
 		tabsNav: document.getElementById('tabsNav'),
 		globalLoader: document.getElementById('globalLoader'),
@@ -230,7 +233,7 @@
 				const active = state.selectedId === cita.id;
 				const instituteTag = getInstituteBadge(cita.instituto);
 				const groupLabel = getDateGroupLabel(cita.fecha);
-				const fechaHora = `${formatDateDisplay(cita.fecha)} • ${formatTimeDisplay(cita.hora)}`;
+				const fechaHora = `${formatDateDisplay(cita.fecha)} - ${formatTimeDisplay(cita.hora)}`;
 				const showGroup = groupLabel !== lastGroupLabel;
 				lastGroupLabel = groupLabel;
 
@@ -297,14 +300,16 @@
 		const horaVista = formatTimeDisplay(cita.hora);
 		const creadoVista = formatCreatedDisplay(cita.creado);
 		ui.detailNombre.textContent = cita.reservadoPor || 'Sin nombre';
-		ui.detailMeta.textContent = `${fechaVista} • ${horaVista} • ${cita.instituto || 'Sin instituto'}`;
+		ui.detailFechaHighlight.textContent = fechaVista;
+		ui.detailHoraHighlight.textContent = horaVista;
+		ui.detailInstitutoMeta.textContent = cita.instituto || 'Sin instituto';
 		ui.detailEstadoBadge.className = `${getStatusClass(cita.estado)} text-xs px-2.5 py-1 rounded-full font-medium`;
 		ui.detailEstadoBadge.textContent = cita.estado || 'Programada';
 
 		ui.resumenCreado.textContent = `Cita registrada en el sistema ${creadoVista}`;
 		ui.resumenCorreo.textContent = cita.correo || '—';
 		ui.resumenTelefono.textContent = cita.telefono || '—';
-		ui.resumenEdadCiclo.textContent = `${cita.edad || '—'} años • Ciclo ${cita.ciclo || '—'}`;
+		ui.resumenEdadCiclo.textContent = `${cita.edad || '—'} años / Ciclo ${cita.ciclo || '—'}`;
 		ui.resumenCarrera.textContent = cita.carrera || '—';
 		ui.resumenConvive.textContent = cita.conviveCon || '—';
 		ui.resumenMotivo.textContent = cita.motivoConsulta || '—';
@@ -331,8 +336,7 @@
 		renderNotasCurrentPreview(cita);
 
 		hydrateForm(ui.reminderForm, {
-			mensaje:
-				`Hola ${cita.reservadoPor || ''}, te recordamos tu cita psicológica programada para el ${fechaVista} a las ${horaVista}.`,
+			mensaje: '',
 			meetLink: '',
 		});
 
