@@ -21,6 +21,24 @@ body {
 	border-color: #c7d2fe;
 }
 
+.pill-btn {
+	color: #6b7280;
+	background: #ffffff;
+	border-color: #e5e7eb;
+	transition: all 0.2s ease;
+}
+
+.pill-btn:hover {
+	color: #374151;
+	background: #f9fafb;
+}
+
+.pill-btn.active-pill {
+	color: #3730a3;
+	background: #eef2ff;
+	border-color: #c7d2fe;
+}
+
 .loader {
 	width: 42px;
 	height: 42px;

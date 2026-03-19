@@ -32,8 +32,8 @@
 		/>
 		<link rel="stylesheet" href="style.css" />
 	</head>
-	<body class="bg-gray-50 text-gray-800 font-sans">
-		<div id="app" class="min-h-screen">
+	<body class="bg-gray-50 text-gray-800 font-sans h-screen overflow-hidden">
+		<div id="app" class="h-screen flex flex-col">
 			<header class="sticky top-0 z-30 backdrop-blur bg-white/90 border-b border-gray-100">
 				<div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
 					<div class="flex flex-wrap items-center justify-between gap-4">
@@ -53,7 +53,7 @@
 				</div>
 			</header>
 
-			<main class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+			<main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 min-h-0 overflow-hidden">
 				<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6" id="kpiCards">
 					<article class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
 						<p class="text-sm text-gray-500">Total Citas</p>
@@ -73,8 +73,8 @@
 					</article>
 				</section>
 
-				<section class="grid grid-cols-1 xl:grid-cols-12 gap-6 min-h-[70vh]">
-					<aside class="xl:col-span-4 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+				<section class="grid grid-cols-1 xl:grid-cols-12 gap-6 h-full min-h-0">
+					<aside class="xl:col-span-4 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-full min-h-0">
 						<div class="p-4 border-b border-gray-100">
 							<label for="searchInput" class="text-sm font-medium text-gray-700">Buscar cita</label>
 							<input
@@ -83,13 +83,19 @@
 								class="mt-2 w-full rounded-lg border border-gray-200 focus:ring-2 focus:ring-brand-100 focus:border-brand-500 px-3 py-2 text-sm outline-none"
 								placeholder="Nombre, correo, instituto..."
 							/>
+
+							<div id="quickFilters" class="mt-3 flex items-center gap-2 flex-wrap">
+								<button data-filter="pendientes" class="pill-btn active-pill px-3 py-1.5 rounded-full text-xs font-medium border">Pendientes</button>
+								<button data-filter="hoy" class="pill-btn px-3 py-1.5 rounded-full text-xs font-medium border">Hoy</button>
+								<button data-filter="todas" class="pill-btn px-3 py-1.5 rounded-full text-xs font-medium border">Todas</button>
+							</div>
 						</div>
-						<div id="listContainer" class="flex-1 overflow-auto p-2">
+						<div id="listContainer" class="flex-1 overflow-y-auto p-2 min-h-0">
 							<div class="p-4 text-sm text-gray-500">Cargando citas...</div>
 						</div>
 					</aside>
 
-					<section class="xl:col-span-8 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+					<section class="xl:col-span-8 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden h-full min-h-0">
 						<div id="emptyState" class="h-full min-h-[520px] grid place-items-center p-8">
 							<div class="text-center max-w-md">
 								<div class="mx-auto w-14 h-14 rounded-full bg-brand-50 text-brand-600 grid place-items-center mb-4 text-2xl">🗂️</div>

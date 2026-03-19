@@ -13,11 +13,16 @@
 		filtered: [],
 		selectedId: null,
 		activeTab: 'resumen',
+		quickFilter: 'pendientes',
+		visibleCount: 30,
 	};
+
+	const LIST_BATCH_SIZE = 30;
 
 	const ui = {
 		listContainer: document.getElementById('listContainer'),
 		searchInput: document.getElementById('searchInput'),
+		quickFilters: document.getElementById('quickFilters'),
 		emptyState: document.getElementById('emptyState'),
 		detailPanel: document.getElementById('detailPanel'),
 		detailNombre: document.getElementById('detailNombre'),
@@ -54,11 +59,13 @@
 
 	function init() {
 		bindEvents();
+		renderQuickFilters();
 		loadCitas();
 	}
 
 	function bindEvents() {
 		ui.searchInput.addEventListener('input', handleSearch);
+		ui.quickFilters.addEventListener('click', handleQuickFilterClick);
 		ui.tabsNav.addEventListener('click', handleTabClick);
 		ui.notasForm.addEventListener('submit', handleSaveNotas);
 		ui.reminderForm.addEventListener('submit', handleSendReminder);
@@ -74,8 +81,9 @@
 		setLoading(true);
 		runServer('getCitas')
 			.then((citas) => {
-				state.citas = Array.isArray(citas) ? citas : [];
-				state.filtered = [...state.citas];
+				state.citas = Array.isArray(citas) ? sortCitas(citas) : [];
+				state.visibleCount = LIST_BATCH_SIZE;
+				applyFilters();
 
 				if (state.selectedId) {
 					const stillExists = state.citas.some((c) => c.id === state.selectedId);
@@ -91,14 +99,38 @@
 	}
 
 	function handleSearch(e) {
-		const query = (e.target.value || '').toLowerCase().trim();
+		void e;
+		state.visibleCount = LIST_BATCH_SIZE;
+		applyFilters();
+	}
+
+	function handleQuickFilterClick(e) {
+		const btn = e.target.closest('[data-filter]');
+		if (!btn) return;
+
+		state.quickFilter = btn.dataset.filter || 'pendientes';
+		state.visibleCount = LIST_BATCH_SIZE;
+		renderQuickFilters();
+		applyFilters();
+	}
+
+	function renderQuickFilters() {
+		ui.quickFilters.querySelectorAll('.pill-btn').forEach((btn) => {
+			btn.classList.toggle('active-pill', btn.dataset.filter === state.quickFilter);
+		});
+	}
+
+	function applyFilters() {
+		const query = normalize(ui.searchInput.value);
+		const filteredByQuick = state.citas.filter((cita) => matchesQuickFilter(cita, state.quickFilter));
+
 		if (!query) {
-			state.filtered = [...state.citas];
+			state.filtered = filteredByQuick;
 			renderList();
 			return;
 		}
 
-		state.filtered = state.citas.filter((cita) => {
+		state.filtered = filteredByQuick.filter((cita) => {
 			const stack = [
 				cita.reservadoPor,
 				cita.correo,
@@ -142,11 +174,19 @@
 			return;
 		}
 
-		ui.listContainer.innerHTML = state.filtered
+		const visibleItems = state.filtered.slice(0, state.visibleCount);
+		let lastGroupLabel = '';
+
+		const html = visibleItems
 			.map((cita) => {
 				const active = state.selectedId === cita.id;
 				const instituteTag = getInstituteBadge(cita.instituto);
+				const groupLabel = getDateGroupLabel(cita.fecha);
+				const showGroup = groupLabel !== lastGroupLabel;
+				lastGroupLabel = groupLabel;
+
 				return `
+					${showGroup ? `<div class="px-2 pt-3 pb-1 text-[11px] uppercase tracking-wide text-gray-400 font-semibold">${escapeHtml(groupLabel)}</div>` : ''}
 					<button data-id="${escapeAttr(cita.id)}" class="w-full text-left p-3 mb-2 rounded-xl border transition ${
 						active
 							? 'border-brand-300 bg-brand-50 shadow-sm'
@@ -165,6 +205,17 @@
 			})
 			.join('');
 
+		const hasMore = state.filtered.length > state.visibleCount;
+		const loadMoreButton = hasMore
+			? `
+				<button id="loadMoreBtn" class="w-full mt-1 mb-2 px-4 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-50 transition">
+					Cargar más citas...
+				</button>
+			`
+			: '';
+
+		ui.listContainer.innerHTML = html + loadMoreButton;
+
 		ui.listContainer.querySelectorAll('button[data-id]').forEach((btn) => {
 			btn.addEventListener('click', () => {
 				state.selectedId = btn.dataset.id;
@@ -172,6 +223,14 @@
 				renderDetail();
 			});
 		});
+
+		const loadMoreBtn = document.getElementById('loadMoreBtn');
+		if (loadMoreBtn) {
+			loadMoreBtn.addEventListener('click', () => {
+				state.visibleCount += LIST_BATCH_SIZE;
+				renderList();
+			});
+		}
 	}
 
 	function renderDetail() {
@@ -307,14 +366,11 @@
 
 	function updateLocalCita(updated) {
 		if (!updated || !updated.id) return;
-		state.citas = state.citas.map((c) => (c.id === updated.id ? updated : c));
-
-		const query = (ui.searchInput.value || '').toLowerCase().trim();
-		if (query) handleSearch({ target: ui.searchInput });
-		else state.filtered = [...state.citas];
+		state.citas = sortCitas(state.citas.map((c) => (c.id === updated.id ? updated : c)));
+		state.visibleCount = Math.max(state.visibleCount, LIST_BATCH_SIZE);
+		applyFilters();
 
 		renderKpis(state.citas);
-		renderList();
 		renderDetail();
 	}
 
@@ -440,6 +496,81 @@
 			toast.classList.add('opacity-0', 'translate-y-2', 'transition');
 			setTimeout(() => toast.remove(), 250);
 		}, 2600);
+	}
+
+	function matchesQuickFilter(cita, quickFilter) {
+		if (quickFilter === 'todas') return true;
+
+		const citaDate = parseDateOnly(cita.fecha);
+		const today = getTodayAtMidnight();
+
+		if (quickFilter === 'hoy') {
+			return citaDate && citaDate.getTime() === today.getTime();
+		}
+
+		// pendientes (por defecto)
+		const estado = normalize(cita.estado);
+		if (estado === 'cancelada') return false;
+		if (estado === 'realizada' && citaDate && citaDate < today) return false;
+		return true;
+	}
+
+	function sortCitas(citas) {
+		return [...citas].sort((a, b) => {
+			const da = getDateTimeValue(a.fecha, a.hora);
+			const db = getDateTimeValue(b.fecha, b.hora);
+			return da - db;
+		});
+	}
+
+	function getDateTimeValue(fechaStr, horaStr) {
+		const date = parseDateOnly(fechaStr);
+		if (!date) return Number.MAX_SAFE_INTEGER;
+
+		const [hh, mm] = String(horaStr || '00:00')
+			.split(':')
+			.map((v) => Number(v));
+
+		date.setHours(Number.isFinite(hh) ? hh : 0, Number.isFinite(mm) ? mm : 0, 0, 0);
+		return date.getTime();
+	}
+
+	function parseDateOnly(value) {
+		if (!value) return null;
+		const raw = String(value).trim();
+
+		if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+			const d = new Date(`${raw}T00:00:00`);
+			return Number.isNaN(d.getTime()) ? null : d;
+		}
+
+		const fallback = new Date(raw);
+		if (Number.isNaN(fallback.getTime())) return null;
+		fallback.setHours(0, 0, 0, 0);
+		return fallback;
+	}
+
+	function getTodayAtMidnight() {
+		const today = new Date();
+		today.setHours(0, 0, 0, 0);
+		return today;
+	}
+
+	function getDateGroupLabel(fechaStr) {
+		const d = parseDateOnly(fechaStr);
+		if (!d) return 'Sin fecha';
+
+		const today = getTodayAtMidnight();
+		const yesterday = new Date(today);
+		yesterday.setDate(yesterday.getDate() - 1);
+
+		if (d.getTime() === today.getTime()) return 'Hoy';
+		if (d.getTime() === yesterday.getTime()) return 'Ayer';
+
+		return d.toLocaleDateString('es-PE', {
+			month: 'long',
+			year: 'numeric',
+		});
 	}
 
 	function normalize(v) {
