@@ -6,7 +6,7 @@
 	 * Si la dejas vacía y ejecutas dentro de HtmlService,
 	 * el sistema seguirá usando google.script.run.
 	 */
-	const APPS_SCRIPT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyaUbtKRChbSPyxmsPuh3V6LRd_EAUhQl7ev9ln7ab7yHYJ-3Tl0ia8K-Sj7h1fLSIM/exec';
+	const APPS_SCRIPT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbx6-45QB-5AKBtLdJr2ha1kVy9aHT2u27XOyzYnPizC3kJ5XAkSXdPIGIqsacje1L0R/exec';
 
 	const state = {
 		citas: [],
@@ -263,7 +263,7 @@
 		ui.detailEstadoBadge.className = `${getStatusClass(cita.estado)} text-xs px-2.5 py-1 rounded-full font-medium`;
 		ui.detailEstadoBadge.textContent = cita.estado || 'Programada';
 
-		ui.resumenCreado.textContent = creadoVista;
+		ui.resumenCreado.textContent = `Cita registrada en el sistema ${creadoVista}`;
 		ui.resumenCorreo.textContent = cita.correo || '—';
 		ui.resumenTelefono.textContent = cita.telefono || '—';
 		ui.resumenEdadCiclo.textContent = `${cita.edad || '—'} años • Ciclo ${cita.ciclo || '—'}`;
@@ -387,9 +387,26 @@
 			return;
 		}
 
+		const payload = {
+			estudiante: cita.reservadoPor || '',
+			correo: cita.correo || '',
+			mensaje: mensaje || '',
+			meet: meetLink || '',
+			fechaCita: formatDateDisplay(cita.fecha),
+			horaCita: formatTimeDisplay(cita.hora),
+			instituto: cita.instituto || '',
+			fechaEnvio: getNowPayloadTimestamp(),
+		};
+
 		setButtonLoading(e.submitter, true);
-		runServer('sendReminder', cita.correo, mensaje, meetLink)
-			.then(() => showToast('Recordatorio enviado por correo', 'success'))
+		runServer('sendReminder', payload)
+			.then((res) => {
+				if (res?.channel === 'email-fallback') {
+					showToast('n8n no disponible. Recordatorio enviado por correo', 'info');
+					return;
+				}
+				showToast('Recordatorio enviado a n8n correctamente', 'success');
+			})
 			.catch((err) => showToast(err.message || 'No se pudo enviar el correo', 'error'))
 			.finally(() => setButtonLoading(e.submitter, false));
 	}
@@ -567,7 +584,7 @@
 
 		// pendientes (por defecto)
 		const estado = normalize(cita.estado);
-		return estado === '' || estado === 'programada' || estado === 'reprogramada';
+		return estado === '' || estado === 'programada';
 	}
 
 	function sortCitas(citas) {
@@ -607,10 +624,10 @@
 
 		const parsed = new Date(raw.replace(' ', 'T'));
 		if (Number.isNaN(parsed.getTime())) {
-			return raw;
+			return `el ${raw}`;
 		}
 
-		return `${formatDateDisplay(formatDateToIso_(parsed))} • ${formatTimeDisplay(formatTimeToHHMM_(parsed))}`;
+		return `el ${formatDateDisplay(formatDateToIso_(parsed))} a las ${formatTimeDisplay(formatTimeToHHMM_(parsed))}`;
 	}
 
 	function formatDateToIso_(date) {
@@ -712,6 +729,17 @@
 	function getMonthAbbr(monthIndex) {
 		const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 		return months[monthIndex] || '—';
+	}
+
+	function getNowPayloadTimestamp() {
+		const now = new Date();
+		const y = now.getFullYear();
+		const m = String(now.getMonth() + 1).padStart(2, '0');
+		const d = String(now.getDate()).padStart(2, '0');
+		const hh = String(now.getHours()).padStart(2, '0');
+		const mm = String(now.getMinutes()).padStart(2, '0');
+		const ss = String(now.getSeconds()).padStart(2, '0');
+		return `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
 	}
 
 	function parseDateOnly(value) {

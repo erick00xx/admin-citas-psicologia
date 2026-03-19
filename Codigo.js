@@ -8,7 +8,9 @@
 const CONFIG = {
   SPREADSHEET_ID: '10zsux1vbTaZ3zUVLw7c_rJIU4FfL9HBh4kOWzaeoOqo',
   SHEET_NAME: 'Reservas',
-  TIMEZONE: Session.getScriptTimeZone() || 'America/Lima'
+  LOG_SHEET_NAME: 'Logs',
+  TIMEZONE: Session.getScriptTimeZone() || 'America/Lima',
+  N8N_WEBHOOK_URL: 'https://n8n.balticec.com/webhook/9645d540-66a4-44e2-ab77-d70e059b51fd'
 };
 
 // Índices de columnas (1-based)
@@ -262,44 +264,224 @@ function updateCita(id, data) {
 }
 
 /**
- * Envía recordatorio por correo al estudiante.
- * @param {string} correo
- * @param {string} mensaje
- * @param {string} meetLink
+ * Envía recordatorio a n8n y, si falla, usa fallback por correo.
+ * Soporta formato nuevo (objeto params) y formato legacy (correo, mensaje, meetLink).
  */
-function sendReminder(correo, mensaje, meetLink) {
+function sendReminder(reminderOrCorreo, mensaje, meetLink) {
   try {
-    if (!correo) throw new Error('El correo del destinatario es obligatorio.');
+    const params = buildReminderParams_(reminderOrCorreo, mensaje, meetLink);
+    if (!params.correo) throw new Error('El correo del destinatario es obligatorio.');
 
-    const subject = 'Recordatorio de cita psicológica';
-    const safeMensaje = (mensaje || 'Hola, te recordamos tu cita psicológica programada.').trim();
-    const safeMeetLink = (meetLink || '').trim();
+    try {
+      const n8nResponse = sendToN8n(params);
+      logReminderEvent_({
+        action: 'sendReminder',
+        status: 'success',
+        channel: 'n8n',
+        params: params,
+        message: 'Recordatorio enviado a n8n correctamente.',
+        details: JSON.stringify(n8nResponse)
+      });
 
-    const bodyPlain = [
-      safeMensaje,
-      safeMeetLink ? '\n\nEnlace Google Meet:\n' + safeMeetLink : '',
-      '\n\nSaludos cordiales,\nÁrea de Psicología'
-    ].join('');
+      return {
+        ok: true,
+        channel: 'n8n',
+        message: 'Recordatorio enviado a n8n correctamente.',
+        n8n: n8nResponse
+      };
+    } catch (n8nError) {
+      console.error('Falló envío a n8n, usando fallback por correo:', n8nError);
+      sendReminderByEmail_(params);
 
-    const bodyHtml = `
-      <div style="font-family: Arial, sans-serif; color:#111827; line-height:1.5;">
-        <p>${escapeHtml_(safeMensaje).replace(/\n/g, '<br>')}</p>
-        ${safeMeetLink ? `<p><strong>Enlace Google Meet:</strong><br><a href="${escapeHtml_(safeMeetLink)}" target="_blank">${escapeHtml_(safeMeetLink)}</a></p>` : ''}
-        <p>Saludos cordiales,<br>Área de Psicología</p>
-      </div>
-    `;
+      logReminderEvent_({
+        action: 'sendReminder',
+        status: 'success',
+        channel: 'email-fallback',
+        params: params,
+        message: 'n8n no disponible. Se envió recordatorio por correo.',
+        error: n8nError.message || String(n8nError)
+      });
 
-    MailApp.sendEmail({
-      to: correo,
-      subject,
-      body: bodyPlain,
-      htmlBody: bodyHtml
-    });
-
-    return { ok: true, message: 'Recordatorio enviado correctamente.' };
+      return {
+        ok: true,
+        channel: 'email-fallback',
+        message: 'n8n no disponible. Se envió recordatorio por correo.',
+        fallbackReason: n8nError.message || String(n8nError)
+      };
+    }
   } catch (error) {
     console.error('Error en sendReminder:', error);
+
+    const safeParams = buildReminderParamsSafe_(reminderOrCorreo, mensaje, meetLink);
+    logReminderEvent_({
+      action: 'sendReminder',
+      status: 'error',
+      channel: 'none',
+      params: safeParams,
+      message: 'Error al procesar el envío de recordatorio.',
+      error: error.message || String(error)
+    });
+
     throw new Error(error.message || 'No se pudo enviar el recordatorio.');
+  }
+}
+
+/**
+ * Envía payload al webhook de n8n.
+ */
+function sendToN8n(params) {
+  const payload = {
+    estudiante: params.estudiante,
+    correo: params.correo,
+    mensaje: params.mensaje,
+    meet: params.meet,
+    fechaCita: params.fechaCita,
+    horaCita: params.horaCita,
+    instituto: params.instituto,
+    fechaEnvio: params.fechaEnvio
+  };
+
+  const options = {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  };
+
+  const response = UrlFetchApp.fetch(CONFIG.N8N_WEBHOOK_URL, options);
+  const status = response.getResponseCode();
+  const text = response.getContentText() || '';
+
+  if (status < 200 || status >= 300) {
+    throw new Error('Webhook n8n respondió con estado ' + status + '. ' + text);
+  }
+
+  return { success: true, message: 'Webhook enviado correctamente', status: status };
+}
+
+function sendReminderByEmail_(params) {
+  const subject = 'Recordatorio de cita psicológica';
+  const safeMensaje = (params.mensaje || 'Hola, te recordamos tu cita psicológica programada.').trim();
+  const safeMeetLink = (params.meet || '').trim();
+
+  const bodyPlain = [
+    safeMensaje,
+    safeMeetLink ? '\n\nEnlace Google Meet:\n' + safeMeetLink : '',
+    '\n\nSaludos cordiales,\nÁrea de Psicología'
+  ].join('');
+
+  const bodyHtml = `
+    <div style="font-family: Arial, sans-serif; color:#111827; line-height:1.5;">
+      <p>${escapeHtml_(safeMensaje).replace(/\n/g, '<br>')}</p>
+      ${safeMeetLink ? `<p><strong>Enlace Google Meet:</strong><br><a href="${escapeHtml_(safeMeetLink)}" target="_blank">${escapeHtml_(safeMeetLink)}</a></p>` : ''}
+      <p>Saludos cordiales,<br>Área de Psicología</p>
+    </div>
+  `;
+
+  MailApp.sendEmail({
+    to: params.correo,
+    subject,
+    body: bodyPlain,
+    htmlBody: bodyHtml
+  });
+}
+
+function buildReminderParams_(reminderOrCorreo, mensaje, meetLink) {
+  // Formato nuevo: objeto con todos los datos del payload para n8n.
+  if (reminderOrCorreo && typeof reminderOrCorreo === 'object' && !Array.isArray(reminderOrCorreo)) {
+    return {
+      estudiante: String(reminderOrCorreo.estudiante || '').trim(),
+      correo: String(reminderOrCorreo.correo || '').trim(),
+      mensaje: String(reminderOrCorreo.mensaje || 'Hola, te recordamos tu cita psicológica programada.').trim(),
+      meet: String(reminderOrCorreo.meet || '').trim(),
+      fechaCita: String(reminderOrCorreo.fechaCita || '').trim(),
+      horaCita: String(reminderOrCorreo.horaCita || '').trim(),
+      instituto: String(reminderOrCorreo.instituto || '').trim(),
+      fechaEnvio: String(reminderOrCorreo.fechaEnvio || Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss')).trim()
+    };
+  }
+
+  // Formato legacy: (correo, mensaje, meetLink)
+  return {
+    estudiante: '',
+    correo: String(reminderOrCorreo || '').trim(),
+    mensaje: String(mensaje || 'Hola, te recordamos tu cita psicológica programada.').trim(),
+    meet: String(meetLink || '').trim(),
+    fechaCita: '',
+    horaCita: '',
+    instituto: '',
+    fechaEnvio: Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss')
+  };
+}
+
+function buildReminderParamsSafe_(reminderOrCorreo, mensaje, meetLink) {
+  try {
+    return buildReminderParams_(reminderOrCorreo, mensaje, meetLink);
+  } catch (e) {
+    return {
+      estudiante: '',
+      correo: '',
+      mensaje: '',
+      meet: '',
+      fechaCita: '',
+      horaCita: '',
+      instituto: '',
+      fechaEnvio: Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss')
+    };
+  }
+}
+
+function getLogSheet_() {
+  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  let sh = ss.getSheetByName(CONFIG.LOG_SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(CONFIG.LOG_SHEET_NAME);
+  }
+
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, 13).setValues([[
+      'timestamp',
+      'action',
+      'status',
+      'channel',
+      'estudiante',
+      'correo',
+      'instituto',
+      'fechaCita',
+      'horaCita',
+      'fechaEnvio',
+      'message',
+      'error',
+      'details'
+    ]]);
+  }
+
+  return sh;
+}
+
+function logReminderEvent_(entry) {
+  try {
+    const sh = getLogSheet_();
+    const now = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+    const params = entry.params || {};
+
+    sh.appendRow([
+      now,
+      entry.action || 'sendReminder',
+      entry.status || 'info',
+      entry.channel || '',
+      params.estudiante || '',
+      params.correo || '',
+      params.instituto || '',
+      params.fechaCita || '',
+      params.horaCita || '',
+      params.fechaEnvio || '',
+      entry.message || '',
+      entry.error || '',
+      entry.details || ''
+    ]);
+  } catch (logError) {
+    console.error('No se pudo escribir log en hoja Logs:', logError);
   }
 }
 
