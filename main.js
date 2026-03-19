@@ -6,7 +6,7 @@
 	 * Si la dejas vacía y ejecutas dentro de HtmlService,
 	 * el sistema seguirá usando google.script.run.
 	 */
-	const APPS_SCRIPT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbx6-45QB-5AKBtLdJr2ha1kVy9aHT2u27XOyzYnPizC3kJ5XAkSXdPIGIqsacje1L0R/exec';
+	const APPS_SCRIPT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyngvt2NN-D8WNSoBHBzLJUl0dgfH91__5p6BkmQsfEXdHXbb5psD0FAPEhzSPojQZH/exec';
 
 	const state = {
 		citas: [],
@@ -15,11 +15,17 @@
 		activeTab: 'resumen',
 		quickFilter: 'pendientes',
 		visibleCount: 30,
+		isAuthenticated: false,
 	};
 
 	const LIST_BATCH_SIZE = 30;
+	const AUTH_SESSION_KEY = 'gestion_psicologia_auth';
 
 	const ui = {
+		app: document.getElementById('app'),
+		loginScreen: document.getElementById('loginScreen'),
+		loginForm: document.getElementById('loginForm'),
+		loginError: document.getElementById('loginError'),
 		listContainer: document.getElementById('listContainer'),
 		searchInput: document.getElementById('searchInput'),
 		quickFilters: document.getElementById('quickFilters'),
@@ -69,10 +75,18 @@
 	function init() {
 		bindEvents();
 		renderQuickFilters();
-		loadCitas();
+
+		if (hasActiveAuthSession_()) {
+			completeLoginUI_();
+			loadCitas();
+			return;
+		}
+
+		showLoginUI_();
 	}
 
 	function bindEvents() {
+		ui.loginForm.addEventListener('submit', handleLogin);
 		ui.searchInput.addEventListener('input', handleSearch);
 		ui.quickFilters.addEventListener('click', handleQuickFilterClick);
 		ui.tabsNav.addEventListener('click', handleTabClick);
@@ -87,7 +101,31 @@
 		ui.personalForm.addEventListener('submit', handleSavePersonalInfo);
 	}
 
+	function handleLogin(e) {
+		e.preventDefault();
+		const formData = getFormData(ui.loginForm);
+		const submitBtn = document.getElementById('loginBtn');
+
+		ui.loginError.classList.add('hidden');
+		ui.loginError.textContent = '';
+		setButtonLoading(submitBtn, true);
+
+		runServer('validateLogin', formData.usuario, formData.contrasena)
+			.then(() => {
+				persistAuthSession_();
+				completeLoginUI_();
+				loadCitas();
+			})
+			.catch((err) => {
+				ui.loginError.textContent = err.message || 'No se pudo iniciar sesión.';
+				ui.loginError.classList.remove('hidden');
+			})
+			.finally(() => setButtonLoading(submitBtn, false));
+	}
+
 	function loadCitas() {
+		if (!state.isAuthenticated) return;
+
 		setLoading(true);
 		runServer('getCitas')
 			.then((citas) => {
@@ -795,5 +833,25 @@
 
 	function escapeAttr(str) {
 		return escapeHtml(str).replace(/`/g, '&#96;');
+	}
+
+	function showLoginUI_() {
+		state.isAuthenticated = false;
+		ui.app.classList.add('hidden');
+		ui.loginScreen.classList.remove('hidden');
+	}
+
+	function completeLoginUI_() {
+		state.isAuthenticated = true;
+		ui.loginScreen.classList.add('hidden');
+		ui.app.classList.remove('hidden');
+	}
+
+	function persistAuthSession_() {
+		sessionStorage.setItem(AUTH_SESSION_KEY, '1');
+	}
+
+	function hasActiveAuthSession_() {
+		return sessionStorage.getItem(AUTH_SESSION_KEY) === '1';
 	}
 })();

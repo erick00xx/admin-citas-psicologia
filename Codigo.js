@@ -8,6 +8,7 @@
 const CONFIG = {
   SPREADSHEET_ID: '10zsux1vbTaZ3zUVLw7c_rJIU4FfL9HBh4kOWzaeoOqo',
   SHEET_NAME: 'Reservas',
+  USERS_SHEET_NAME: 'Usuarios',
   LOG_SHEET_NAME: 'Logs',
   TIMEZONE: Session.getScriptTimeZone() || 'America/Lima',
   N8N_WEBHOOK_URL: 'https://n8n.balticec.com/webhook/9645d540-66a4-44e2-ab77-d70e059b51fd'
@@ -96,6 +97,9 @@ function handleApiRequest_(e) {
 
     let result;
     switch (action) {
+      case 'validateLogin':
+        result = validateLogin(args[0], args[1]);
+        break;
       case 'getCitas':
         result = getCitas();
         break;
@@ -142,6 +146,46 @@ function getSheet_() {
   const sh = ss.getSheetByName(CONFIG.SHEET_NAME);
   if (!sh) throw new Error('No se encontró la hoja "Reservas".');
   return sh;
+}
+
+function getUsersSheet_() {
+  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  const sh = ss.getSheetByName(CONFIG.USERS_SHEET_NAME);
+  if (!sh) throw new Error('No se encontró la hoja "Usuarios".');
+  return sh;
+}
+
+/**
+ * Valida usuario y contraseña contra la hoja "Usuarios".
+ */
+function validateLogin(usuario, contrasena) {
+  try {
+    const user = String(usuario || '').trim();
+    const pass = String(contrasena || '').trim();
+    if (!user || !pass) throw new Error('Ingresa usuario y contraseña.');
+
+    const sh = getUsersSheet_();
+    const lastRow = sh.getLastRow();
+    if (lastRow < 2) throw new Error('No hay usuarios registrados en la hoja Usuarios.');
+
+    const values = sh.getRange(2, 1, lastRow - 1, 2).getValues();
+    const isValid = values.some(row => {
+      const rowUser = String(row[0] || '').trim();
+      const rowPass = String(row[1] || '').trim();
+      return rowUser === user && rowPass === pass;
+    });
+
+    if (!isValid) throw new Error('Credenciales inválidas.');
+
+    return {
+      ok: true,
+      user: user,
+      message: 'Login correcto.'
+    };
+  } catch (error) {
+    console.error('Error en validateLogin:', error);
+    throw new Error(error.message || 'No se pudo validar el acceso.');
+  }
 }
 
 /**
